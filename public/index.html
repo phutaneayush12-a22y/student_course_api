@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Course Management System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .navbar {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        h1 { color: #667eea; }
+        .login-form {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .login-form input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover { background: #5a67d8; }
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .card h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #667eea;
+            color: white;
+        }
+        .message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+            z-index: 1000;
+        }
+        .message.show { display: block; }
+        .message.success { background: #28a745; color: white; }
+        .message.error { background: #dc3545; color: white; }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .badge {
+            background: #667eea;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="navbar">
+            <h1>📚 Student Course Management System</h1>
+            
+            <div id="loginSection">
+                <div class="login-form">
+                    <input type="text" id="username" placeholder="Username">
+                    <input type="password" id="password" placeholder="Password">
+                    <button onclick="login()">Login</button>
+                </div>
+            </div>
+            
+            <div id="userInfoSection" style="display: none;">
+                <div class="user-info">
+                    <span>Welcome, <strong id="displayUsername"></strong></span>
+                    <span class="badge" id="displayRole"></span>
+                    <button onclick="logout()">Logout</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="adminPanel" style="display: none;">
+            <div class="card">
+                <h2>➕ Add New Student</h2>
+                <form id="addStudentForm" onsubmit="addStudent(event)">
+                    <div class="form-group">
+                        <label>Student Name:</label>
+                        <input type="text" id="studentName" required placeholder="Enter full name">
+                    </div>
+                    <div class="form-group">
+                        <label>Email:</label>
+                        <input type="email" id="studentEmail" required placeholder="student@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Course:</label>
+                        <select id="courseCode" required>
+                            <option value="">Loading courses...</option>
+                        </select>
+                    </div>
+                    <button type="submit">Add Student</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📋 Students List</h2>
+            <button onclick="loadStudents()">🔄 Refresh</button>
+            <div style="overflow-x: auto; margin-top: 15px;">
+                <table id="studentsTable">
+                    <thead>
+                        <tr><th>Name</th><th>Email</th><th>Course</th><th>Course Code</th><th>Duration</th><th>Enrolled Date</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="7" style="text-align: center;">Please login to view students</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="message" class="message"></div>
+
+    <script>
+        let token = null;
+        let userRole = null;
+
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    token = data.token;
+                    userRole = data.role;
+                    
+                    localStorage.setItem('token', token);
+                    localStorage.setItem('role', userRole);
+                    localStorage.setItem('username', data.username);
+
+                    document.getElementById('loginSection').style.display = 'none';
+                    document.getElementById('userInfoSection').style.display = 'flex';
+                    document.getElementById('displayUsername').innerText = data.username;
+                    document.getElementById('displayRole').innerText = userRole.toUpperCase();
+
+                    if (userRole === 'admin') {
+                        document.getElementById('adminPanel').style.display = 'block';
+                        loadCourses();
+                    }
+
+                    loadStudents();
+                    showMessage('Login successful!', 'success');
+                } else {
+                    showMessage(data.error || 'Login failed', 'error');
+                }
+            } catch (error) {
+                showMessage('Connection error: ' + error.message, 'error');
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            token = null;
+            userRole = null;
+            document.getElementById('loginSection').style.display = 'flex';
+            document.getElementById('userInfoSection').style.display = 'none';
+            document.getElementById('adminPanel').style.display = 'none';
+            location.reload();
+        }
+
+        async function loadCourses() {
+            try {
+                const response = await fetch('/api/courses', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const courses = await response.json();
+                const select = document.getElementById('courseCode');
+                select.innerHTML = '<option value="">Select a course</option>';
+                courses.forEach(course => {
+                    select.innerHTML += `<option value="${course.course_code}">${course.course_name} (${course.course_code}) - ${course.course_duration} months</option>`;
+                });
+            } catch (error) {
+                console.error('Error loading courses:', error);
+            }
+        }
+
+        async function addStudent(event) {
+            event.preventDefault();
+            
+            const name = document.getElementById('studentName').value;
+            const email = document.getElementById('studentEmail').value;
+            const courseCode = document.getElementById('courseCode').value;
+
+            try {
+                const response = await fetch('/api/students', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ student_name: name, email, course_code: courseCode })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Student added successfully!', 'success');
+                    document.getElementById('studentName').value = '';
+                    document.getElementById('studentEmail').value = '';
+                    loadStudents();
+                } else {
+                    showMessage(data.error || 'Failed to add student', 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        }
+
+        async function loadStudents() {
+            if (!token) return;
+            
+            try {
+                const response = await fetch('/api/students', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const students = await response.json();
+                
+                const tbody = document.querySelector('#studentsTable tbody');
+                
+                if (students.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">No students found</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = '';
+                students.forEach(student => {
+                    const row = tbody.insertRow();
+                    row.insertCell(0).innerHTML = student.student_name;
+                    row.insertCell(1).innerHTML = student.email;
+                    row.insertCell(2).innerHTML = student.course_name || 'Not enrolled';
+                    row.insertCell(3).innerHTML = student.course_code || '-';
+                    row.insertCell(4).innerHTML = student.course_duration ? student.course_duration + ' months' : '-';
+                    row.insertCell(5).innerHTML = student.created_at ? new Date(student.created_at).toLocaleDateString() : '-';
+                    
+                    if (userRole === 'admin') {
+                        row.insertCell(6).innerHTML = `<button onclick="deleteStudent('${student.student_id}')" style="background:#dc3545; padding:5px 10px;">Delete</button>`;
+                    } else {
+                        row.insertCell(6).innerHTML = '-';
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading students:', error);
+            }
+        }
+
+        async function deleteStudent(id) {
+            if (!confirm('Delete this student?')) return;
+            const useCascade = confirm('Force delete? (OK=Yes, Cancel=No)');
+            
+            try {
+                const response = await fetch(`/api/students/${id}?cascade=${useCascade}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    showMessage('Student deleted', 'success');
+                    loadStudents();
+                } else {
+                    const data = await response.json();
+                    showMessage(data.error || 'Delete failed', 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        }
+
+        function showMessage(msg, type) {
+            const msgDiv = document.getElementById('message');
+            msgDiv.textContent = msg;
+            msgDiv.className = `message ${type} show`;
+            setTimeout(() => {
+                msgDiv.classList.remove('show');
+            }, 3000);
+        }
+
+        // Check saved login
+        const savedToken = localStorage.getItem('token');
+        const savedRole = localStorage.getItem('role');
+        const savedUsername = localStorage.getItem('username');
+        
+        if (savedToken && savedRole) {
+            token = savedToken;
+            userRole = savedRole;
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('userInfoSection').style.display = 'flex';
+            document.getElementById('displayUsername').innerText = savedUsername;
+            document.getElementById('displayRole').innerText = userRole.toUpperCase();
+            if (userRole === 'admin') {
+                document.getElementById('adminPanel').style.display = 'block';
+                loadCourses();
+            }
+            loadStudents();
+        }
+    </script>
+</body>
+</html>
